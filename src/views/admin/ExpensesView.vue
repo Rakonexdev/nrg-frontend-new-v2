@@ -893,7 +893,20 @@ const deleteExpense = async () => {
 
 const formatDate = (date) => {
   if (!date) return '-';
+  if (typeof date === 'string') {
+    const cleanDate = date.split('T')[0].split(' ')[0];
+    const parts = cleanDate.split('-');
+    if (parts.length === 3) {
+      const year = parts[0];
+      const monthIdx = parseInt(parts[1], 10) - 1;
+      const day = parts[2].padStart(2, '0');
+      const months = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+      const month = months[monthIdx] || parts[1];
+      return `${day}-${month}-${year}`;
+    }
+  }
   const d = new Date(date);
+  if (isNaN(d.getTime())) return '-';
   const day = d.getDate().toString().padStart(2, '0');
   const month = d.toLocaleString('en-US', { month: 'short' }).toLowerCase();
   const year = d.getFullYear();
