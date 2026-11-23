@@ -18,7 +18,7 @@
         :disabled="disabled"
         :required="required"
         class="w-full pl-5 pr-12 py-3 bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700/50 rounded-2xl outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all dark:text-white font-medium disabled:opacity-75 disabled:cursor-not-allowed text-sm"
-        :class="{ 'border-red-500 ring-4 ring-red-500/10': error }"
+        :class="{ 'border-red-500 ring-4 ring-red-500/10': error || internalError }"
       />
       
       <!-- Hidden native date input triggered by the calendar icon -->
@@ -26,6 +26,8 @@
         <input
           type="date"
           :value="normalizedDate"
+          :min="min || null"
+          :max="max || null"
           @input="onNativeInput"
           :disabled="disabled"
           :required="required"
@@ -39,14 +41,14 @@
         </div>
       </div>
     </div>
-    <p v-if="error" class="mt-1 ml-1 text-[10px] font-bold text-red-500 uppercase tracking-wider">
-      {{ error }}
+    <p v-if="error || internalError" class="mt-1 ml-1 text-[10px] font-bold text-red-500 uppercase tracking-wider">
+      {{ error || internalError }}
     </p>
   </div>
 </template>
 
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 
 const props = defineProps({
   modelValue: String, // YYYY-MM-DD
@@ -54,11 +56,14 @@ const props = defineProps({
   placeholder: String,
   error: String,
   disabled: Boolean,
-  required: Boolean
+  required: Boolean,
+  min: [String, null],
+  max: [String, null]
 });
 
 const emit = defineEmits(['update:modelValue']);
 const nativeDateInput = ref(null);
+const internalError = ref('');
 
 // Display value in DD/MM/YYYY
 const displayValue = computed(() => {
@@ -74,8 +79,31 @@ const normalizedDate = computed(() => {
   return props.modelValue.split('T')[0].split(' ')[0];
 });
 
+watch(() => [props.modelValue, props.min], () => {
+  if (!props.modelValue) {
+    internalError.value = '';
+    return;
+  }
+  const dateStr = props.modelValue.split('T')[0].split(' ')[0];
+  if (props.min && dateStr < props.min) {
+    internalError.value = 'Only Super Admin can select previous dates';
+  } else if (props.max && dateStr > props.max) {
+    internalError.value = `Date cannot be after ${props.max}`;
+  } else {
+    internalError.value = '';
+  }
+}, { immediate: true });
+
 const onNativeInput = (e) => {
-  emit('update:modelValue', e.target.value);
+  let val = e.target.value;
+  if (props.min && val && val < props.min) {
+    val = props.min;
+  }
+  if (props.max && val && val > props.max) {
+    val = props.max;
+  }
+  internalError.value = '';
+  emit('update:modelValue', val);
 };
 
 const onTextInput = (e) => {
@@ -95,9 +123,19 @@ const onTextInput = (e) => {
     // Basic validation check before emitting
     const dateStr = `${y}-${m}-${d}`;
     if (!isNaN(Date.parse(dateStr))) {
+        if (props.min && dateStr < props.min) {
+            internalError.value = 'Only Super Admin can select previous dates';
+            return;
+        }
+        if (props.max && dateStr > props.max) {
+            internalError.value = `Date cannot be after ${props.max}`;
+            return;
+        }
+        internalError.value = '';
         emit('update:modelValue', dateStr);
     }
   } else if (val.length === 0) {
+    internalError.value = '';
     emit('update:modelValue', '');
   }
 };

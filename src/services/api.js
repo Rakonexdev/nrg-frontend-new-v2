@@ -175,6 +175,7 @@ export const expenseCategoryService = {
 
 export const companyService = {
     getAll: (params) => api.get('/companies', { params }),
+    exportExcel: (params) => api.get('/companies/export', { params, responseType: 'blob' }),
     getSimple: () => api.get('/companies', { params: { mode: 'simple' } }),
     getById: (id) => api.get(`/companies/${id}`),
     create: (data) => api.post('/companies', data),

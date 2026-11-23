@@ -1,6 +1,6 @@
 <template>
   <div class="bg-white/60 dark:bg-slate-800/60 backdrop-blur-xl border border-slate-200 dark:border-slate-700 rounded-2xl shadow-sm">
-    <div class="w-full">
+    <div class="w-full overflow-x-auto">
       <table class="w-full text-left border-collapse">
         <thead class="sticky z-20 shadow-sm transition-all duration-300" :style="{ top: stickyTop }">
           <tr class="bg-slate-50/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-700">

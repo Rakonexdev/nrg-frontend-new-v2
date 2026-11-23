@@ -13,42 +13,85 @@
 
     <!-- Search and Filters -->
     <div :class="[
-           'relative flex flex-col md:flex-row gap-4 items-center justify-between p-4 rounded-2xl border transition-all duration-300 shadow-sm',
+           'relative flex flex-col gap-4 p-5 rounded-2xl border transition-all duration-300 shadow-sm',
            isScrolled 
-             ? 'sticky top-[-32px] bg-white/90 dark:bg-slate-900/90 backdrop-blur-xl border-slate-200 dark:border-slate-800 shadow-md z-30' 
+             ? 'sticky top-[-32px] bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border-slate-200 dark:border-slate-800 shadow-md z-30' 
              : 'bg-white dark:bg-slate-900/50 backdrop-blur-xl border-slate-200/50 dark:border-slate-800/50 z-20'
          ]">
-        <div class="flex items-center gap-4 w-full md:w-auto flex-1">
-            <div class="relative w-full md:w-96">
-                <span class="absolute inset-y-0 left-0 pl-4 flex items-center text-slate-400">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
-                </span>
-                <input v-model="searchQuery" @input="fetchCompanies(1)" type="text" placeholder="Search companies by name or card..." 
-                       class="w-full pl-11 pr-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:ring-2 focus:ring-[#29166e]/20 outline-none transition-all font-bold">
+        <!-- Row 1: Search & Main Selects -->
+        <div class="flex flex-col md:flex-row gap-4 items-center justify-between">
+            <div class="flex items-center gap-4 w-full md:w-auto flex-1">
+                <div class="relative w-full md:w-96">
+                    <span class="absolute inset-y-0 left-0 pl-4 flex items-center text-slate-400">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                    </span>
+                    <input v-model="searchQuery" @input="debouncedSearch" type="text" placeholder="Search companies by name or card..." 
+                           class="w-full pl-11 pr-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:ring-2 focus:ring-[#29166e]/20 outline-none transition-all font-bold">
+                </div>
+                
+                <transition name="fade-slide-horizontal">
+                  <button v-if="isScrolled && authStore.hasPermission('company_create')" @click="openModal()" class="flex items-center gap-2 px-5 py-2.5 bg-[#29166e] hover:bg-[#1d0f4d] text-white rounded-xl shadow-lg shadow-[#29166e]/30 transition-all font-bold text-xs shrink-0 transform hover:-translate-y-0.5">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M12 6v6m0 0v6m0-6h6m-6 0H6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                    Add Company
+                  </button>
+                </transition>
             </div>
             
-            <transition name="fade-slide-horizontal">
-              <button v-if="isScrolled && authStore.hasPermission('company_create')" @click="openModal()" class="flex items-center gap-2 px-5 py-2.5 bg-[#29166e] hover:bg-[#1d0f4d] text-white rounded-xl shadow-lg shadow-[#29166e]/30 transition-all font-bold text-xs shrink-0 transform hover:-translate-y-0.5">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M12 6v6m0 0v6m0-6h6m-6 0H6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
-                Add Company
-              </button>
-            </transition>
+            <div class="flex flex-wrap items-center gap-3 w-full md:w-auto">
+                <SearchableSelect 
+                    v-model="statusFilter"
+                    :options="statusOptions"
+                    @change="fetchCompanies(1)"
+                    placeholder="All Status"
+                    class="flex-1 md:w-48"
+                />
+                <select v-model="perPage" @change="fetchCompanies(1)" class="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm outline-none dark:text-white font-bold appearance-none cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors shadow-sm">
+                    <option :value="10">10 / pg</option>
+                    <option :value="15">15 / pg</option>
+                    <option :value="30">30 / pg</option>
+                    <option :value="50">50 / pg</option>
+                </select>
+                <button @click="downloadExcel" :disabled="exporting"
+                        class="flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-xl font-bold text-xs shadow-lg shadow-emerald-600/20 transition-all transform hover:-translate-y-0.5 active:scale-95 shrink-0"
+                        title="Download filtered companies in Excel format">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+                    </svg>
+                    <span>{{ exporting ? 'Exporting...' : 'Export Excel' }}</span>
+                </button>
+            </div>
         </div>
-        
-        <div class="flex items-center gap-3 w-full md:w-auto">
-            <SearchableSelect 
-                v-model="statusFilter"
-                :options="statusOptions"
-                @change="fetchCompanies(1)"
-                placeholder="All Status"
-                class="flex-1 md:w-48"
-            />
-            <select v-model="perPage" @change="fetchCompanies(1)" class="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm outline-none dark:text-white font-bold appearance-none cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors shadow-sm">
-                <option :value="10">10 / pg</option>
-                <option :value="15">15 / pg</option>
-                <option :value="30">30 / pg</option>
-                <option :value="50">50 / pg</option>
-            </select>
+
+        <!-- Row 2: Date Filters & Applied Filter Badges -->
+        <div class="flex flex-col md:flex-row gap-4 items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-800">
+            <div class="flex flex-wrap items-center gap-3 w-full md:w-auto">
+                <div class="flex items-center gap-2 mr-1">
+                    <div class="w-1.5 h-1.5 rounded-full bg-[#29166e]"></div>
+                    <span class="text-[10px] font-black text-slate-400 uppercase tracking-[0.1em]">Creation Date:</span>
+                </div>
+                <DateInput 
+                    label="From Date" 
+                    v-model="fromDate" 
+                    @update:modelValue="fetchCompanies(1)" 
+                    class="min-w-[150px]" 
+                />
+                <DateInput 
+                    label="To Date" 
+                    v-model="toDate" 
+                    @update:modelValue="fetchCompanies(1)" 
+                    class="min-w-[150px]" 
+                />
+            </div>
+
+            <div v-if="searchQuery || statusFilter || fromDate || toDate" class="flex items-center gap-2 ml-auto">
+                <span class="text-[10px] font-black text-[#29166e] dark:text-purple-300 bg-[#29166e]/5 dark:bg-[#29166e]/20 px-3 py-1.5 rounded-xl border border-[#29166e]/10">
+                    Filtered: {{ pagination.total }} {{ pagination.total === 1 ? 'Company' : 'Companies' }}
+                </span>
+                <button @click="resetFilters" class="px-3 py-1.5 text-xs font-bold text-slate-500 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/20 rounded-xl transition-all flex items-center gap-1.5" title="Reset Filters">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M6 18L18 6M6 6l12 12" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                    Reset
+                </button>
+            </div>
         </div>
     </div>
 
@@ -83,6 +126,10 @@
           <span class="font-bold text-slate-700 dark:text-slate-300">{{ formatMobile(row.phone_number) }}</span>
           <span v-if="row.alternative_phone_number" class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{{ formatMobile(row.alternative_phone_number) }}</span>
         </div>
+      </template>
+
+      <template #created_at="{ value }">
+        <span class="font-bold text-xs text-slate-600 dark:text-slate-300">{{ formatDate(value) }}</span>
       </template>
 
       <template #is_active="{ value }">
@@ -343,11 +390,13 @@ import Modal from '@/components/shared/Modal.vue';
 import ConfirmModal from '@/components/shared/ConfirmModal.vue';
 import { useAuthStore } from '@/stores/auth';
 import SearchableSelect from '@/components/shared/SearchableSelect.vue';
+import DateInput from '@/components/shared/DateInput.vue';
 
 const columns = [
     { key: 'name', label: 'Company Info', sortable: true },
     { key: 'contact_person', label: 'Contact Person', sortable: true },
     { key: 'phone_number', label: 'Phone & Alternative', sortable: false },
+    { key: 'created_at', label: 'Created Date', sortable: true },
     { key: 'is_active', label: 'Status', sortable: true },
     { key: 'actions', label: 'Actions', sortable: false }
 ];
@@ -359,7 +408,12 @@ const getRowClass = (row) => {
 // Remove dayjs import and use native Date formatting for consistency
 const formatDate = (date) => {
     if (!date) return '-';
-    return new Date(date).toLocaleDateString();
+    const d = new Date(date);
+    if (isNaN(d.getTime())) return '-';
+    const day = d.getDate().toString().padStart(2, '0');
+    const month = d.toLocaleString('en-US', { month: 'short' });
+    const year = d.getFullYear();
+    return `${day}-${month}-${year}`;
 };
 
 const authStore = useAuthStore();
@@ -377,7 +431,52 @@ const viewMode = ref(false);
 const errors = ref({});
 const searchQuery = ref('');
 const statusFilter = ref('');
+const fromDate = ref('');
+const toDate = ref('');
+const exporting = ref(false);
 const perPage = ref(10);
+
+let searchDebounceTimer = null;
+const debouncedSearch = () => {
+    clearTimeout(searchDebounceTimer);
+    searchDebounceTimer = setTimeout(() => {
+        fetchCompanies(1);
+    }, 400);
+};
+
+const resetFilters = () => {
+    searchQuery.value = '';
+    statusFilter.value = '';
+    fromDate.value = '';
+    toDate.value = '';
+    fetchCompanies(1);
+};
+
+const downloadExcel = async () => {
+    exporting.value = true;
+    try {
+        const params = {
+            search: searchQuery.value || '',
+            status: statusFilter.value || '',
+            from_date: fromDate.value || '',
+            to_date: toDate.value || ''
+        };
+        const response = await companyService.exportExcel(params);
+        const blob = new Blob([response.data], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement('a');
+        link.href = window.URL.createObjectURL(blob);
+        const dateSuffix = new Date().toISOString().split('T')[0];
+        link.download = `Companies_Export_${dateSuffix}.csv`;
+        link.click();
+        window.URL.revokeObjectURL(link.href);
+        notificationStore.success('Company records exported successfully');
+    } catch (error) {
+        console.error('Failed to export companies:', error);
+        notificationStore.error('Failed to export company records');
+    } finally {
+        exporting.value = false;
+    }
+};
 const headerRef = ref(null);
 const isScrolled = ref(false);
 let observer = null;
@@ -423,7 +522,9 @@ const fetchCompanies = async (page = 1) => {
             status: statusFilter.value,
             page,
             per_page: perPage.value,
-            search: searchQuery.value
+            search: searchQuery.value,
+            from_date: fromDate.value,
+            to_date: toDate.value
         });
         
         const resData = response.data;

@@ -354,6 +354,8 @@
             :data="contracts" 
             :pagination="pagination"
             @page-change="fetchContracts"
+            @sort="handleSort"
+            :sort-by="sortBy"
         >
             <template #staff_name="{ row }">
                 <div class="flex flex-col">
@@ -372,6 +374,10 @@
                     </span>
                     <span v-if="row.staff?.company?.computer_card" class="text-xs font-bold text-slate-500 mt-0.5">Card: {{ row.staff.company.computer_card }}</span>
                 </div>
+            </template>
+
+            <template #created_at="{ value }">
+                <span class="font-black text-slate-700 dark:text-slate-300">{{ formatDate(value) }}</span>
             </template>
 
             <template #net_payable="{ row }">
@@ -636,6 +642,7 @@
               <DateInput 
                 label="Paid Date *"
                 v-model="adjustmentForm.adjustment_date"
+                :min="paidDateMin"
                 :disabled="adjustmentSaving"
               />
               <div>
@@ -790,12 +797,13 @@
                               </td>
                               <td class="px-5 py-3.5 text-center">
                                   <div class="flex items-center justify-center gap-2">
-                                      <button @click="openEditPersonalPaymentModal(payment)" :disabled="paymentDeletingId === payment.id" class="px-3 py-1.5 text-[10px] font-black text-blue-500 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg transition-all uppercase tracking-widest">
+                                      <button v-if="authStore.isSuperAdmin || !isPreviousDate(payment.payment_date)" @click="openEditPersonalPaymentModal(payment)" :disabled="paymentDeletingId === payment.id" class="px-3 py-1.5 text-[10px] font-black text-blue-500 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg transition-all uppercase tracking-widest">
                                           Edit
                                       </button>
-                                      <button @click="removePayment(payment)" :disabled="paymentDeletingId === payment.id" class="px-3 py-1.5 text-[10px] font-black text-rose-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-900/20 rounded-lg transition-all disabled:opacity-50 uppercase tracking-widest">
+                                      <button v-if="authStore.isSuperAdmin || !isPreviousDate(payment.payment_date)" @click="removePayment(payment)" :disabled="paymentDeletingId === payment.id" class="px-3 py-1.5 text-[10px] font-black text-rose-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-900/20 rounded-lg transition-all disabled:opacity-50 uppercase tracking-widest">
                                           {{ paymentDeletingId === payment.id ? 'Removing...' : 'Delete' }}
                                       </button>
+                                      <span v-else class="text-[9px] font-bold text-slate-400 italic">Locked</span>
                                   </div>
                               </td>
                           </tr>
@@ -857,6 +865,7 @@
             <DateInput 
               label="Paid Date *"
               v-model="paymentForm.payment_date"
+              :min="paidDateMin"
               :disabled="paymentSaving"
             />
             <div>
@@ -949,12 +958,13 @@
                   </td>
                   <td class="px-5 py-3.5 text-center">
                     <div class="flex items-center justify-center gap-2">
-                      <button @click="editPayment(payment)" :disabled="paymentDeletingId === payment.id" class="px-3 py-1.5 text-[10px] font-black text-blue-500 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg transition-all uppercase tracking-widest">
+                      <button v-if="authStore.isSuperAdmin || !isPreviousDate(payment.payment_date)" @click="editPayment(payment)" :disabled="paymentDeletingId === payment.id" class="px-3 py-1.5 text-[10px] font-black text-blue-500 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg transition-all uppercase tracking-widest">
                         Edit
                       </button>
-                      <button @click="removePayment(payment)" :disabled="paymentDeletingId === payment.id" class="px-3 py-1.5 text-[10px] font-black text-rose-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-900/20 rounded-lg transition-all disabled:opacity-50 uppercase tracking-widest">
+                      <button v-if="authStore.isSuperAdmin || !isPreviousDate(payment.payment_date)" @click="removePayment(payment)" :disabled="paymentDeletingId === payment.id" class="px-3 py-1.5 text-[10px] font-black text-rose-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-900/20 rounded-lg transition-all disabled:opacity-50 uppercase tracking-widest">
                         {{ paymentDeletingId === payment.id ? 'Removing...' : 'Delete' }}
                       </button>
+                      <span v-else class="text-[9px] font-bold text-slate-400 italic">Locked</span>
                     </div>
                   </td>
                 </tr>
@@ -999,6 +1009,7 @@
             <DateInput 
                 label="Paid Date *" 
                 v-model="pendingPaymentForm.payment_date" 
+                :min="paidDateMin"
                 :disabled="pendingPaymentSaving" 
             />
             <div>
@@ -1036,6 +1047,7 @@
             <DateInput 
                 label="Paid Date *" 
                 v-model="editPersonalPaymentForm.payment_date" 
+                :min="paidDateMin"
                 :disabled="editPersonalPaymentSaving" 
             />
             <div>
@@ -1090,6 +1102,7 @@
             <DateInput 
                 label="Date *" 
                 v-model="editAdjustmentForm.adjustment_date" 
+                :min="paidDateMin"
                 :disabled="savingEditAdjustment" 
             />
 
@@ -1330,6 +1343,28 @@ const totalPersonalDuePending = computed(() => {
     return contractAdjustments.value.reduce((sum, adj) => sum + (parseFloat(adj.pending_amount) || 0), 0);
 });
 
+const getTodayDateString = () => {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, '0');
+    const day = String(now.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+};
+
+// Date restrictions: Only Super Admin can select, add, and edit previous dates and months for Paid Date
+const paidDateMin = computed(() => {
+    if (authStore.isSuperAdmin) {
+        return null;
+    }
+    return getTodayDateString();
+});
+
+const isPreviousDate = (date) => {
+    if (!date) return false;
+    const dateStr = date.split('T')[0].split(' ')[0];
+    return dateStr < getTodayDateString();
+};
+
 const filteredContractPayments = computed(() => {
     return payments.value.filter(p => !p.contract_adjustment_id);
 });
@@ -1386,7 +1421,7 @@ const adjustmentForm = ref({
     amount: '',
     paid_amount: '',
     reason: '',
-    adjustment_date: new Date().toISOString().slice(0, 10),
+    adjustment_date: getTodayDateString(),
     next_payment_date: '',
     payment_method: 'Cash'
 });
@@ -1404,7 +1439,7 @@ const paymentContract = ref({
 const payments = ref([]);
 const paymentForm = ref({
   amount: '',
-  payment_date: new Date().toISOString().slice(0, 10),
+  payment_date: getTodayDateString(),
   payment_method: 'Cash',
   subcategory: 'Monthly Installment',
   next_payment_date: '',
@@ -1498,6 +1533,7 @@ const currentExpenseTotal = computed(() => {
 const columns = [
   { key: 'staff_name', label: 'Staff Member', sortable: false },
   { key: 'company_name', label: 'Company', sortable: false },
+  { key: 'created_at', label: 'Created Date', sortable: true },
   { key: 'net_payable', label: 'Contract Value', sortable: true },
   { key: 'contract_date', label: 'Next QID Date', sortable: true },
   { key: 'paid_amount', label: 'Paid', sortable: true },
@@ -1743,6 +1779,15 @@ const savePayment = async () => {
     showAlertModal.value = true;
     return;
   }
+  if (!authStore.isSuperAdmin && paidDateMin.value && paymentForm.value.payment_date < paidDateMin.value) {
+    alertConfig.value = {
+      type: 'error',
+      title: 'Restricted Date',
+      message: 'Only Super Admin can select previous dates. You can only select today or future dates.'
+    };
+    showAlertModal.value = true;
+    return;
+  }
   if (!paymentForm.value.payment_method) {
     alertConfig.value = { type: 'error', title: 'Method Required', message: 'Please select a payment method.' };
     showAlertModal.value = true;
@@ -1786,10 +1831,20 @@ const savePayment = async () => {
 };
 
 const editPayment = (payment) => {
+    const payDate = payment.payment_date ? payment.payment_date.substring(0, 10) : '';
+    if (!authStore.isSuperAdmin && payDate && payDate < getTodayDateString()) {
+        alertConfig.value = {
+            type: 'error',
+            title: 'Access Restricted',
+            message: 'Only Super Admin can edit payments from previous dates.'
+        };
+        showAlertModal.value = true;
+        return;
+    }
     paymentEditingId.value = payment.id;
     paymentForm.value = {
         amount: payment.amount,
-        payment_date: payment.payment_date ? payment.payment_date.substring(0, 10) : '',
+        payment_date: payDate || getTodayDateString(),
         payment_method: payment.payment_method || 'Cash',
         subcategory: payment.subcategory || '',
         next_payment_date: payment.next_payment_date ? payment.next_payment_date.substring(0, 10) : '',
@@ -1843,13 +1898,14 @@ const deleteContract = async () => {
     };
     showAlertModal.value = true;
   } finally {
-    deleting.value = false;
+    deleting.value = false;  
   }
 };
 
 const formatDate = (date) => {
   if (!date) return '-';
   const d = new Date(date);
+  if (isNaN(d.getTime())) return '-';
   const day = d.getDate().toString().padStart(2, '0');
   const month = d.toLocaleString('en-US', { month: 'short' }).toLowerCase();
   const year = d.getFullYear();
@@ -1926,7 +1982,7 @@ const syncPaymentContract = (contract) => {
 const resetPaymentForm = () => {
     paymentForm.value = {
         amount: '',
-        payment_date: new Date().toISOString().slice(0, 10),
+        payment_date: getTodayDateString(),
         payment_method: paymentContract.value.payment_type || 'Cash',
         subcategory: '',
         next_payment_date: '',
@@ -1942,7 +1998,7 @@ const openAdjustmentModal = (contract) => {
     adjustmentForm.value = {
         amount: '',
         reason: '',
-        adjustment_date: new Date().toISOString().slice(0, 10)
+        adjustment_date: getTodayDateString()
     };
     showAdjustmentModal.value = true;
 };
@@ -1990,6 +2046,15 @@ const submitAdjustmentFromModal = async () => {
         showAlertModal.value = true;
         return;
     }
+    if (!authStore.isSuperAdmin && paidDateMin.value && adjustmentForm.value.adjustment_date < paidDateMin.value) {
+        alertConfig.value = {
+            type: 'error',
+            title: 'Restricted Date',
+            message: 'Only Super Admin can select previous dates. You can only select today or future dates.'
+        };
+        showAlertModal.value = true;
+        return;
+    }
     if (!adjustmentForm.value.amount || parseFloat(adjustmentForm.value.amount) <= 0) {
         alertConfig.value = { type: 'error', title: 'Invalid Amount', message: 'Please enter a valid Personal Due amount.' };
         showAlertModal.value = true;
@@ -2015,7 +2080,7 @@ const submitAdjustmentFromModal = async () => {
             amount: '',
             paid_amount: '',
             reason: '',
-            adjustment_date: new Date().toISOString().slice(0, 10),
+            adjustment_date: getTodayDateString(),
             next_payment_date: '',
             payment_method: 'Cash'
         };
@@ -2039,7 +2104,7 @@ const openPendingPaymentModal = (adj) => {
     payingAdjustment.value = adj;
     pendingPaymentForm.value = {
         amount: adj.pending_amount,
-        payment_date: new Date().toISOString().slice(0, 10),
+        payment_date: getTodayDateString(),
         payment_method: 'Cash',
         next_payment_date: adj.next_payment_date ? adj.next_payment_date.substring(0, 10) : ''
     };
@@ -2051,6 +2116,15 @@ const submitPendingPayment = async () => {
     
     if (!pendingPaymentForm.value.amount || parseFloat(pendingPaymentForm.value.amount) <= 0) {
         alertConfig.value = { type: 'error', title: 'Invalid Amount', message: 'Please enter a valid amount.' };
+        showAlertModal.value = true;
+        return;
+    }
+    if (!authStore.isSuperAdmin && paidDateMin.value && pendingPaymentForm.value.payment_date && pendingPaymentForm.value.payment_date < paidDateMin.value) {
+        alertConfig.value = {
+            type: 'error',
+            title: 'Restricted Date',
+            message: 'Only Super Admin can select previous dates. You can only select today or future dates.'
+        };
         showAlertModal.value = true;
         return;
     }
@@ -2090,10 +2164,20 @@ const submitPendingPayment = async () => {
 };
 
 const openEditPersonalPaymentModal = (payment) => {
+    const payDate = payment.payment_date ? payment.payment_date.substring(0, 10) : '';
+    if (!authStore.isSuperAdmin && payDate && payDate < getTodayDateString()) {
+        alertConfig.value = {
+            type: 'error',
+            title: 'Access Restricted',
+            message: 'Only Super Admin can edit payments from previous dates.'
+        };
+        showAlertModal.value = true;
+        return;
+    }
     personalPaymentEditingId.value = payment.id;
     editPersonalPaymentForm.value = {
         amount: payment.amount,
-        payment_date: payment.payment_date ? payment.payment_date.substring(0, 10) : '',
+        payment_date: payDate || getTodayDateString(),
         payment_method: payment.payment_method || 'Cash',
         next_payment_date: payment.next_payment_date ? payment.next_payment_date.substring(0, 10) : ''
     };
@@ -2105,6 +2189,15 @@ const submitEditPersonalPayment = async () => {
 
     if (!editPersonalPaymentForm.value.amount || parseFloat(editPersonalPaymentForm.value.amount) <= 0) {
         alertConfig.value = { type: 'error', title: 'Invalid Amount', message: 'Please enter a valid amount.' };
+        showAlertModal.value = true;
+        return;
+    }
+    if (!authStore.isSuperAdmin && paidDateMin.value && editPersonalPaymentForm.value.payment_date && editPersonalPaymentForm.value.payment_date < paidDateMin.value) {
+        alertConfig.value = {
+            type: 'error',
+            title: 'Restricted Date',
+            message: 'Only Super Admin can select previous dates. You can only select today or future dates.'
+        };
         showAlertModal.value = true;
         return;
     }
@@ -2142,12 +2235,22 @@ const submitEditPersonalPayment = async () => {
 };
 
 const openEditAdjustmentModal = (adj) => {
+    const adjDate = adj.adjustment_date ? adj.adjustment_date.substring(0, 10) : '';
+    if (!authStore.isSuperAdmin && adjDate && adjDate < getTodayDateString()) {
+        alertConfig.value = {
+            type: 'error',
+            title: 'Access Restricted',
+            message: 'Only Super Admin can edit Personal Due records from previous dates.'
+        };
+        showAlertModal.value = true;
+        return;
+    }
     selectedAdjustmentToEdit.value = adj;
     editAdjustmentForm.value = {
         amount: adj.amount,
         paid_amount: adj.paid_amount ?? 0,
         reason: adj.reason,
-        adjustment_date: adj.adjustment_date ? adj.adjustment_date.substring(0, 10) : '',
+        adjustment_date: adjDate || getTodayDateString(),
         next_payment_date: adj.next_payment_date ? adj.next_payment_date.substring(0, 10) : ''
     };
     showEditAdjustmentModal.value = true;
@@ -2167,6 +2270,15 @@ const submitEditAdjustment = async () => {
 
     if (paidAmt > totalAmt) {
         alertConfig.value = { type: 'error', title: 'Invalid Paid Amount', message: 'Paid amount cannot exceed the total amount.' };
+        showAlertModal.value = true;
+        return;
+    }
+    if (!authStore.isSuperAdmin && paidDateMin.value && editAdjustmentForm.value.adjustment_date && editAdjustmentForm.value.adjustment_date < paidDateMin.value) {
+        alertConfig.value = {
+            type: 'error',
+            title: 'Restricted Date',
+            message: 'Only Super Admin can select previous dates. You can only select today or future dates.'
+        };
         showAlertModal.value = true;
         return;
     }

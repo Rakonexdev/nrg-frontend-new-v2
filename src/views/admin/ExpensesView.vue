@@ -208,12 +208,17 @@
           <button @click="openModal(row, null, true)" class="p-2 text-slate-400 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 rounded-lg transition-all" title="View Details">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path><path d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
           </button>
-          <button v-if="authStore.hasPermission('expense_edit')" @click="openModal(row)" class="p-2 text-slate-400 hover:text-[#29166e] hover:bg-[#29166e]/5 dark:hover:bg-[#29166e]/20 rounded-lg transition-all" title="Edit">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
-          </button>
-          <button v-if="authStore.hasPermission('expense_delete')" @click="confirmDelete(row)" class="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-900/20 rounded-lg transition-all" title="Delete">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-4v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
-          </button>
+          <template v-if="authStore.isSuperAdmin || !isPreviousDate(row.expense_date)">
+            <button v-if="authStore.hasPermission('expense_edit')" @click="openModal(row)" class="p-2 text-slate-400 hover:text-[#29166e] hover:bg-[#29166e]/5 dark:hover:bg-[#29166e]/20 rounded-lg transition-all" title="Edit">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+            </button>
+            <button v-if="authStore.hasPermission('expense_delete')" @click="confirmDelete(row)" class="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-900/20 rounded-lg transition-all" title="Delete">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-4v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+            </button>
+          </template>
+          <span v-else class="px-2 py-0.5 text-[9px] font-black uppercase tracking-widest text-slate-400 bg-slate-100 dark:bg-slate-800 rounded-md border border-slate-200 dark:border-slate-700" title="Previous date expenses can only be modified by Super Admin">
+            Locked
+          </span>
         </div>
       </template>
     </DataTable>
@@ -228,6 +233,7 @@
             v-model="form.expense_date"
             :error="errors.expense_date?.[0]"
             :disabled="viewMode"
+            :min="expenseDateMin"
             required
           />
 
@@ -592,6 +598,25 @@ const getDaysDiff = (date) => {
     return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
 };
 
+const getTodayDateString = () => {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+};
+
+const isPreviousDate = (date) => {
+    if (!date) return false;
+    const dateStr = typeof date === 'string' ? date.split('T')[0].split(' ')[0] : '';
+    if (!dateStr) return false;
+    return dateStr < getTodayDateString();
+};
+
+const expenseDateMin = computed(() => {
+    return authStore.isSuperAdmin ? null : getTodayDateString();
+});
+
 
 
 const columns = [
@@ -773,6 +798,11 @@ const openModal = async (expense = null, type = 'Company', isView = false) => {
   viewMode.value = isView;
   currentType.value = type;
   if (expense) {
+    if (!isView && !authStore.isSuperAdmin && isPreviousDate(expense.expense_date)) {
+      notificationStore.error('Only Super Admin can edit expenses from previous dates.');
+      return;
+    }
+
     editMode.value = !isView;
     // Find category type from allCategories if not provided
     const cat = allCategories.value.find(c => c.id == expense.category_id);
@@ -798,7 +828,7 @@ const openModal = async (expense = null, type = 'Company', isView = false) => {
         category_id: null,
         subcategory_id: null,
         amount: '',
-        expense_date: '',
+        expense_date: getTodayDateString(),
         validation_date: null,
         is_recoverable: false,
         payment_method: '',
@@ -815,6 +845,11 @@ const openModal = async (expense = null, type = 'Company', isView = false) => {
 };
 
 const saveExpense = async () => {
+  if (!authStore.isSuperAdmin && expenseDateMin.value && form.value.expense_date && form.value.expense_date < expenseDateMin.value) {
+    notificationStore.error('Only Super Admin can select previous dates. You can only select today or future dates.');
+    return;
+  }
+
   saving.value = true;
   try {
     const formData = new FormData();
