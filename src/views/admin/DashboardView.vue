@@ -28,7 +28,7 @@
             class="cursor-pointer group-hover:scale-[1.02] transition-transform"
           />
         </router-link>
-        <router-link v-if="authStore.hasPermission('dashboard_qid_expiry')" to="/admin/staff?filter=expiring_qid" class="block group h-full">
+        <router-link v-if="authStore.hasPermission('dashboard_qid_expiry')" to="/admin/staff?filter=expiring_qid&sort_by=qid_expiry&sort_direction=asc" class="block group h-full">
           <KpiCard 
             title="QID Expiry" 
             :value="stats.expiring_qid" 
@@ -37,7 +37,7 @@
             class="cursor-pointer group-hover:scale-[1.02] transition-transform"
           />
         </router-link>
-        <router-link v-if="authStore.hasPermission('dashboard_passport_expiry')" to="/admin/staff?filter=expiring_passport" class="block group h-full">
+        <router-link v-if="authStore.hasPermission('dashboard_passport_expiry')" to="/admin/staff?filter=expiring_passport&sort_by=passport_expiry&sort_direction=asc" class="block group h-full">
           <KpiCard 
             title="Passport Expiry" 
             :value="stats.expiring_passport" 
@@ -185,7 +185,7 @@
                       No expirations in the next 30 days.
                   </div>
               </div>
-              <router-link to="/admin/staff?filter=expiring_qid" class="block w-full mt-6 py-2 text-center text-sm font-bold text-slate-500 hover:text-slate-800 dark:hover:text-slate-300 transition-colors bg-slate-50 dark:bg-slate-700 rounded-lg">View All Expiry Alerts</router-link>
+              <router-link to="/admin/staff?filter=expiring_qid&sort_by=qid_expiry&sort_direction=asc" class="block w-full mt-6 py-2 text-center text-sm font-bold text-slate-500 hover:text-slate-800 dark:hover:text-slate-300 transition-colors bg-slate-50 dark:bg-slate-700 rounded-lg">View All Expiry Alerts</router-link>
           </div>
 
         </div>

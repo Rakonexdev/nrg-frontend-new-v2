@@ -93,7 +93,7 @@
 
         <div v-if="filter" class="md:ml-auto flex items-center gap-2 px-3 py-1.5 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700/50 rounded-xl animate-in fade-in slide-in-from-right-4">
           <span class="text-[10px] font-black text-amber-700 dark:text-amber-400 uppercase tracking-widest text-nowrap">Active Filter: {{ filter.replace('_', ' ') }}</span>
-          <button @click="filter = ''; fetchStaff(1)" class="p-0.5 hover:bg-amber-100 dark:hover:bg-amber-800 rounded-lg transition-colors text-amber-600">
+          <button @click="clearFilter" class="p-0.5 hover:bg-amber-100 dark:hover:bg-amber-800 rounded-lg transition-colors text-amber-600" title="Clear filter">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M6 18L18 6M6 6l12 12" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
           </button>
         </div>
@@ -1071,13 +1071,46 @@ const formatMobile = (val) => {
   return val;
 };
 
-onMounted(async () => {
+const clearFilter = () => {
+  filter.value = '';
+  sortBy.value = 'created_at';
+  sortDir.value = 'desc';
+  fetchStaff(1);
+};
+
+const applyRouteParams = () => {
   if (route.query.filter) {
     filter.value = route.query.filter;
   }
   if (route.query.search) {
     search.value = route.query.search;
   }
+  if (route.query.sort_by) {
+    sortBy.value = route.query.sort_by;
+  } else if (filter.value === 'expiring_qid' || filter.value === 'expired_qid') {
+    sortBy.value = 'qid_expiry';
+  } else if (filter.value === 'expiring_passport' || filter.value === 'expired_passport') {
+    sortBy.value = 'passport_expiry';
+  } else {
+    sortBy.value = 'created_at';
+  }
+
+  if (route.query.sort_direction) {
+    sortDir.value = route.query.sort_direction;
+  } else if (['expiring_qid', 'expired_qid', 'expiring_passport', 'expired_passport'].includes(filter.value)) {
+    sortDir.value = 'asc';
+  } else {
+    sortDir.value = 'desc';
+  }
+};
+
+watch(() => route.query, () => {
+  applyRouteParams();
+  fetchStaff(1);
+});
+
+onMounted(async () => {
+  applyRouteParams();
   await Promise.all([
     fetchStaff(),
     fetchCompanies()
