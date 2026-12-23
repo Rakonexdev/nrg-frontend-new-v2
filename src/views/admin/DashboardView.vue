@@ -123,7 +123,7 @@
                 <td class="px-6 py-4">
                   <div class="flex flex-col">
                     <span class="text-sm font-black text-slate-800 dark:text-white leading-tight mb-0.5">{{ collection.date }}</span>
-                    <span class="text-[10px] font-bold text-[#29166e]/70 uppercase tracking-wider">{{ collection.time_ago }}</span>
+                    <span class="text-[10px] font-bold text-[#29166e]/70 uppercase tracking-wider">{{ collection.recorded_at ? formatTime(collection.recorded_at) : collection.time_ago }}</span>
                   </div>
                 </td>
                 <td class="px-6 py-4">
@@ -367,6 +367,12 @@ const formatDate = (dateStr) => {
   if (!dateStr) return 'N/A';
   const d = new Date(dateStr);
   return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+const formatTime = (dateStr) => {
+  if (!dateStr) return 'N/A';
+  const d = new Date(dateStr);
+  return d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
 }
 
 const getStatusClass = (status) => {

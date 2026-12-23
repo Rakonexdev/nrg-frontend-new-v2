@@ -44,7 +44,7 @@
         </div>
       </div>
     </div>
-
+ 
     <!-- Search & Filters -->
     <div ref="searchBarRef" :class="[
            'transition-all duration-300 flex flex-col md:flex-row gap-4 items-center justify-between p-4 rounded-2xl border shadow-sm relative z-30 animate-fade-in',

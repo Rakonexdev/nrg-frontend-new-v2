@@ -146,8 +146,8 @@
           <option value="not_collected">Not Collected</option>
           <option value="collected">Amount Collected</option>
         </select>
-        <span v-else class="px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
-          {{ row.status === 'not_collected' ? 'Not Collected' : 'Amount Collected' }}
+        <span v-else :class="row.status === 'collected' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400' : 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300'" class="px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider inline-block whitespace-nowrap">
+          {{ row.status === 'collected' ? 'Amount Collected' : 'Not Collected' }}
         </span>
       </template>
     </DataTable>
@@ -179,24 +179,16 @@ const filters = reactive({
   per_page: 10
 });
 
-const columns = computed(() => {
-  const cols = [
-    { key: 'payment_date', label: 'Date', sortable: true },
-    { key: 'staff_info', label: 'Staff / Company' },
-    { key: 'amount', label: 'Amount' },
-    { key: 'personal_due', label: 'Personal Due' },
-    { key: 'payment_method', label: 'Method' },
-    { key: 'creator', label: 'Collector' },
-  ];
-  
-  if (authStore.isSuperAdmin) {
-    cols.push({ key: 'status', label: 'Status' });
-  }
-  
-  cols.push({ key: 'notes', label: 'Notes' });
-  
-  return cols;
-});
+const columns = computed(() => [
+  { key: 'payment_date', label: 'Date', sortable: true },
+  { key: 'staff_info', label: 'Staff / Company' },
+  { key: 'amount', label: 'Amount' },
+  { key: 'personal_due', label: 'Personal Due' },
+  { key: 'payment_method', label: 'Method' },
+  { key: 'creator', label: 'Collector' },
+  { key: 'status', label: 'Status' },
+  { key: 'notes', label: 'Notes' }
+]);
 
 const fetchCollections = async () => {
   loading.value = true;

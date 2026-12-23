@@ -62,6 +62,14 @@
           </div>
           Canceled
       </button>
+      <button @click="activeTab = 'pending_handover'; debouncedSearch()" 
+              :class="['px-6 py-2.5 rounded-xl font-bold text-sm transition-all flex items-center gap-2', 
+                       activeTab === 'pending_handover' ? 'bg-white dark:bg-slate-800 text-slate-800 dark:text-white border border-amber-500 shadow-lg shadow-amber-500/10' : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700']">
+          <div :class="['w-5 h-5 rounded flex items-center justify-center', activeTab === 'pending_handover' ? 'bg-amber-500 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-400']">
+             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+          </div>
+          Pending Handover
+      </button>
     </div>
 
     <!-- Search & Filters -->
@@ -129,6 +137,10 @@
                     :class="['px-4 py-2 rounded-lg font-bold text-xs transition-all whitespace-nowrap shrink-0', activeTab === 'canceled' ? 'bg-slate-500 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700']">
                 Canceled
             </button>
+            <button @click="activeTab = 'pending_handover'; debouncedSearch()" 
+                    :class="['px-4 py-2 rounded-lg font-bold text-xs transition-all whitespace-nowrap shrink-0', activeTab === 'pending_handover' ? 'bg-amber-500 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700']">
+                Pending Handover
+            </button>
         </div>
       </transition>
     </div>
@@ -138,7 +150,6 @@
       :columns="columns" 
       :data="sponsorships"
       :pagination="pagination"
-      :stickyTop="tableStickyTop"
       @page-change="fetchSponsorships">
       
       <template #identity="{ row }">
@@ -430,13 +441,27 @@
                 <div class="col-span-1">
                     <label class="block text-xs font-black text-slate-500 uppercase tracking-widest mb-2">TOTAL CONTRACT AMOUNT <span class="text-red-500">*</span></label>
                     <input v-model="form.total_contract_amount" type="number" step="0.01" placeholder="QAR" required
-                           class="w-full px-4 py-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:ring-2 focus:ring-[#29166e]/20 outline-none transition-all font-bold">
+                           :disabled="isAmountFieldsLocked"
+                           :class="[
+                             isAmountFieldsLocked
+                               ? 'bg-slate-100 dark:bg-slate-800 text-slate-500 cursor-not-allowed'
+                               : 'bg-white dark:bg-slate-900 focus:ring-2 focus:ring-[#29166e]/20'
+                           ]"
+                           class="w-full px-4 py-3 border border-slate-200 dark:border-slate-700 rounded-xl text-sm outline-none transition-all font-bold">
+                    <p v-if="editMode && !authStore.isSuperAdmin" class="mt-1 ml-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Only Super Admin can edit Total Contract Amount</p>
                 </div>
 
                 <div class="col-span-1">
                     <label class="block text-xs font-black text-slate-500 uppercase tracking-widest mb-2">PAY AMOUNT</label>
                     <input v-model="form.pay_amount" type="number" step="0.01" placeholder="QAR"
-                           class="w-full px-4 py-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:ring-2 focus:ring-[#29166e]/20 outline-none transition-all font-bold">
+                           :disabled="isAmountFieldsLocked"
+                           :class="[
+                             isAmountFieldsLocked
+                               ? 'bg-slate-100 dark:bg-slate-800 text-slate-500 cursor-not-allowed'
+                               : 'bg-white dark:bg-slate-900 focus:ring-2 focus:ring-[#29166e]/20'
+                           ]"
+                           class="w-full px-4 py-3 border border-slate-200 dark:border-slate-700 rounded-xl text-sm outline-none transition-all font-bold">
+                    <p v-if="editMode && !authStore.isSuperAdmin" class="mt-1 ml-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Only Super Admin can edit Pay Amount</p>
                 </div>
 
                 <div class="col-span-1">
@@ -498,18 +523,21 @@
     <Modal :show="showPaymentModal" title="Sponsorship Payment" @close="showPaymentModal = false" maxWidth="5xl">
       
       <div class="space-y-6">
-        <!-- New Payment Form -->
-        <div v-if="parseFloat(applicationToPay?.due_amount) > 0" class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm">
+        <!-- New / Edit Payment Form -->
+        <div v-if="parseFloat(applicationToPay?.due_amount) > 0 || editingPaymentId" class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm">
           <form id="paymentFormElement" @submit.prevent="savePayment" class="space-y-4">
             <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
               <!-- Amount -->
               <div>
                 <label class="block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1.5">Amount <span class="text-rose-500">*</span></label>
                 <div class="relative">
-                  <input v-model="paymentForm.amount" type="number" step="0.01" min="0.01" :max="applicationToPay?.due_amount" required placeholder="Ex: 1,000"
+                  <input v-model="paymentForm.amount" type="number" step="0.01" min="0.01" :max="maxPaymentAmount" required placeholder="Ex: 1,000"
                          class="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:ring-2 focus:ring-[#29166e]/20 outline-none transition-all font-bold">
                 </div>
-                <div class="text-[10px] text-slate-400 font-bold mt-1 uppercase tracking-widest">Due: {{ applicationToPay?.due_amount || 0 }} QAR</div>
+                <div class="text-[10px] text-slate-400 font-bold mt-1 uppercase tracking-widest">
+                  Due: {{ applicationToPay?.due_amount || 0 }} QAR
+                  <span v-if="editingPaymentId" class="text-blue-500 ml-1">(Max: {{ maxPaymentAmount }} QAR)</span>
+                </div>
               </div>
 
               <!-- Paid Date -->
@@ -535,7 +563,10 @@
               </div>
             </div>
 
-            <div class="flex justify-end pt-2">
+            <div class="flex justify-end gap-3 pt-2">
+              <button v-if="editingPaymentId" type="button" @click="cancelEditPayment" class="px-5 py-2.5 rounded-xl font-bold text-sm text-slate-600 bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300 dark:hover:bg-slate-600 transition-all">
+                Cancel Edit
+              </button>
               <button type="submit" form="paymentFormElement" :disabled="saving" class="px-8 py-2.5 rounded-xl font-bold text-sm text-white bg-[#059669] hover:bg-[#047857] shadow-lg shadow-[#059669]/30 transition-all disabled:opacity-50 flex items-center gap-2">
                 <svg v-if="saving" class="w-4 h-4 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
                 {{ saving ? 'Processing...' : (editingPaymentId ? 'Update Payment' : 'Add Payment') }}
@@ -562,12 +593,13 @@
                    <th class="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest whitespace-nowrap">Amount</th>
                    <th class="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest whitespace-nowrap">Method</th>
                    <th class="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest whitespace-nowrap">Recorded By</th>
+                   <th class="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest whitespace-nowrap">Handover Status</th>
                    <th class="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest whitespace-nowrap text-right">Action</th>
                  </tr>
                </thead>
                <tbody class="divide-y divide-slate-100 dark:divide-slate-700/50">
                  <tr v-if="!applicationToPay?.payments?.length">
-                    <td colspan="5" class="px-6 py-8 text-center text-sm font-bold text-slate-400">No payment history available</td>
+                    <td colspan="6" class="px-6 py-8 text-center text-sm font-bold text-slate-400">No payment history available</td>
                  </tr>
                  <tr v-for="pay in applicationToPay?.payments" :key="pay.id" class="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
                    <td class="px-6 py-4 whitespace-nowrap">
@@ -587,10 +619,49 @@
                        <span class="text-[9px] font-black text-slate-400 uppercase tracking-widest mt-0.5">{{ pay.user?.role || 'System' }}</span>
                      </div>
                    </td>
+                   <td class="px-6 py-4 whitespace-nowrap">
+                     <div class="flex flex-col gap-1">
+                       <span :class="handoverStatusClass(pay.handover_status)" class="px-2.5 py-1 rounded-full text-[9px] font-black uppercase tracking-widest inline-block w-fit">
+                         {{ handoverStatusLabel(pay.handover_status) }}
+                       </span>
+                       <span v-if="pay.handover_status === 'received' && pay.received_at" class="text-[9px] font-semibold text-emerald-600 dark:text-emerald-400">
+                         {{ pay.receiver?.name || 'Super Admin' }} • {{ formatDateTime(pay.received_at) }}
+                       </span>
+                       <span v-else-if="pay.handover_status === 'submitted' && pay.submitted_at" class="text-[9px] font-semibold text-blue-500">
+                         Submitted {{ formatDateTime(pay.submitted_at) }}
+                       </span>
+                     </div>
+                   </td>
                    <td class="px-6 py-4 whitespace-nowrap text-right">
-                     <div class="flex items-center justify-end gap-3">
-                       <button @click.prevent="editPayment(pay)" class="text-[10px] font-black text-blue-500 hover:text-blue-600 uppercase tracking-widest transition-colors">Edit</button>
-                       <button @click.prevent="deletePayment(pay)" class="text-[10px] font-black text-red-500 hover:text-red-600 uppercase tracking-widest transition-colors">Delete</button>
+                     <div class="flex items-center justify-end gap-2">
+                       <!-- Non-Super Admin Action -->
+                       <template v-if="!authStore.isSuperAdmin">
+                         <button v-if="pay.handover_status === 'pending_handover'"
+                                 @click.prevent="handleHandoverAction(applicationToPay.id, pay.id, 'submitted')"
+                                 :disabled="saving"
+                                 class="px-3 py-1.5 bg-[#29166e] hover:bg-[#1d0f4d] text-white rounded-lg text-[10px] font-black uppercase tracking-wider transition-all disabled:opacity-50">
+                           Mark as Handed Over
+                         </button>
+                         <span v-else-if="pay.handover_status === 'submitted'" class="text-[10px] font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider">
+                           Submitted to Super Admin
+                         </span>
+                         <span v-else-if="pay.handover_status === 'received'" class="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">
+                           Confirmed
+                         </span>
+                         <span v-else class="text-[10px] font-bold text-slate-400">—</span>
+                       </template>
+
+                       <!-- Super Admin Actions -->
+                       <template v-else>
+                         <button v-if="pay.handover_status === 'submitted'"
+                                 @click.prevent="handleHandoverAction(applicationToPay.id, pay.id, 'received')"
+                                 :disabled="saving"
+                                 class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[9px] font-black uppercase tracking-wider transition-all disabled:opacity-50">
+                           Confirm Received
+                         </button>
+                         <button @click.prevent="editPayment(pay)" class="text-[10px] font-black text-blue-500 hover:text-blue-600 uppercase tracking-widest transition-colors ml-1">Edit</button>
+                         <button @click.prevent="deletePayment(pay)" class="text-[10px] font-black text-red-500 hover:text-red-600 uppercase tracking-widest transition-colors">Delete</button>
+                       </template>
                      </div>
                    </td>
                  </tr>
@@ -600,7 +671,7 @@
                    <td class="px-6 py-4 whitespace-nowrap">
                      <span class="text-[10px] font-black text-emerald-600 dark:text-emerald-400 uppercase tracking-widest">Total Paid</span>
                    </td>
-                   <td colspan="4" class="px-6 py-4 whitespace-nowrap">
+                   <td colspan="5" class="px-6 py-4 whitespace-nowrap">
                      <span class="text-sm font-black text-emerald-600 dark:text-emerald-400">QAR {{ parseFloat(applicationToPay?.pay_amount || 0).toFixed(2) }}</span>
                    </td>
                  </tr>
@@ -690,6 +761,7 @@ const showDeleteModal = ref(false);
 const itemToDelete = ref(null);
 const editMode = ref(false);
 const viewMode = ref(false);
+const isAmountFieldsLocked = computed(() => viewMode.value || (editMode.value && !authStore.isSuperAdmin));
 const activeTab = ref('submissions');
 const searchQuery = ref('');
 const fromDate = ref('');
@@ -897,6 +969,9 @@ const saveSponsorship = async () => {
     try {
         const submitData = new FormData();
         Object.keys(form.value).forEach(key => {
+            if (editMode.value && !authStore.isSuperAdmin && (key === 'total_contract_amount' || key === 'pay_amount')) {
+                return;
+            }
             if (form.value[key] !== null && form.value[key] !== undefined) {
                 if ((key === 'document' || key === 'approval_file') && typeof form.value[key] === 'string') {
                     // Do not append existing document string
@@ -953,6 +1028,27 @@ const applicationToPay = ref(null);
 const paymentForm = ref({ amount: null, payment_date: '', method: 'Cash', next_due_date: '', notes: '' });
 const editingPaymentId = ref(null);
 
+const maxPaymentAmount = computed(() => {
+    const due = parseFloat(applicationToPay.value?.due_amount || 0);
+    if (editingPaymentId.value) {
+        const existing = applicationToPay.value?.payments?.find(p => p.id === editingPaymentId.value);
+        const originalAmount = parseFloat(existing?.amount || 0);
+        return Number((due + originalAmount).toFixed(2));
+    }
+    return Number(due.toFixed(2));
+});
+
+const cancelEditPayment = () => {
+    editingPaymentId.value = null;
+    paymentForm.value = {
+        amount: null,
+        payment_date: new Date().toISOString().split('T')[0],
+        method: 'Cash',
+        next_payment_date: '',
+        notes: ''
+    };
+};
+
 const openPayment = (item) => {
     applicationToPay.value = item;
     editingPaymentId.value = null;
@@ -978,7 +1074,7 @@ const savePayment = async () => {
         }
         
         // Refresh data
-        await fetchSponsorships();
+        await Promise.all([fetchSponsorships(), fetchPendingHandovers()]);
         
         // Update local selected item from the refreshed list so the modal table updates
         const updatedItem = sponsorships.value.find(s => s.id === applicationToPay.value.id);
@@ -1004,6 +1100,10 @@ const savePayment = async () => {
 };
 
 const editPayment = (payment) => {
+    if (!authStore.isSuperAdmin) {
+        notificationStore.error('Only Super Admin can edit sponsorship payments.');
+        return;
+    }
     editingPaymentId.value = payment.id;
     paymentForm.value = {
         amount: payment.amount,
@@ -1015,6 +1115,10 @@ const editPayment = (payment) => {
 };
 
 const deletePayment = async (payment) => {
+    if (!authStore.isSuperAdmin) {
+        notificationStore.error('Only Super Admin can delete sponsorship payments.');
+        return;
+    }
     if (!confirm('Are you sure you want to delete this payment?')) return;
     
     saving.value = true;
@@ -1023,7 +1127,7 @@ const deletePayment = async (payment) => {
         notificationStore.success('Payment deleted successfully');
         
         // Refresh data
-        await fetchSponsorships();
+        await Promise.all([fetchSponsorships(), fetchPendingHandovers()]);
         
         const updatedItem = sponsorships.value.find(s => s.id === applicationToPay.value.id);
         if (updatedItem) {
@@ -1036,6 +1140,80 @@ const deletePayment = async (payment) => {
         saving.value = false;
     }
 };
+const pendingHandovers = ref([]);
+
+const fetchPendingHandovers = async () => {
+    if (!authStore.isSuperAdmin) return;
+    try {
+        const res = await sponsorshipChangeService.getPendingHandovers();
+        pendingHandovers.value = res.data || [];
+    } catch (error) {
+        console.error('Failed to fetch pending handovers:', error);
+    }
+};
+
+const handoverStatusLabel = (status) => {
+    switch (status) {
+        case 'pending_handover': return 'Pending Handover';
+        case 'submitted': return 'Submitted';
+        case 'received': return 'Received';
+        case 'not_required':
+        default:
+            return 'Not Required';
+    }
+};
+
+const handoverStatusClass = (status) => {
+    switch (status) {
+        case 'pending_handover':
+            return 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400 border border-amber-200/70';
+        case 'submitted':
+            return 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 border border-blue-200/70';
+        case 'received':
+            return 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400 border border-emerald-200/70';
+        case 'not_required':
+        default:
+            return 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300 border border-slate-200/70';
+    }
+};
+
+const formatDateTime = (dateStr) => {
+    if (!dateStr) return '';
+    const d = new Date(dateStr);
+    if (isNaN(d.getTime())) return '';
+    return d.toLocaleString('en-GB', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true
+    });
+};
+
+const handleHandoverAction = async (sponsorshipId, paymentId, status) => {
+    saving.value = true;
+    try {
+        const res = await sponsorshipChangeService.updateHandoverStatus(sponsorshipId, paymentId, status);
+        const msgMap = {
+            submitted: 'Marked as handed over to Super Admin',
+            received: 'Payment handover confirmed as received'
+        };
+        notificationStore.success(msgMap[status] || 'Handover status updated');
+
+        if (applicationToPay.value && applicationToPay.value.id === sponsorshipId && res.data?.sponsorship) {
+            applicationToPay.value = res.data.sponsorship;
+        }
+
+        await Promise.all([fetchSponsorships(), fetchPendingHandovers()]);
+    } catch (error) {
+        console.error('Failed to update handover status:', error);
+        notificationStore.error(error.response?.data?.message || 'Failed to update handover status');
+    } finally {
+        saving.value = false;
+    }
+};
+
 const headerRef = ref(null);
 
 onMounted(() => {
@@ -1051,38 +1229,14 @@ onMounted(() => {
         observer.observe(headerRef.value);
     }
 
-    resizeObserver = new ResizeObserver(() => {
-        if (isScrolled.value && searchBarRef.value) {
-            const height = searchBarRef.value.getBoundingClientRect().height;
-            tableStickyTop.value = `${height - 32}px`;
-        } else {
-            tableStickyTop.value = '0px';
-        }
-    });
-    
-    if (searchBarRef.value) {
-        resizeObserver.observe(searchBarRef.value);
-    }
-
-    watch(isScrolled, () => {
-        if (isScrolled.value && searchBarRef.value) {
-            const height = searchBarRef.value.getBoundingClientRect().height;
-            tableStickyTop.value = `${height - 32}px`;
-        } else {
-            tableStickyTop.value = '0px';
-        }
-    });
-
     fetchSponsorships();
     fetchCompanies();
+    fetchPendingHandovers();
 });
 
 onUnmounted(() => {
     if (observer) {
         observer.disconnect();
-    }
-    if (resizeObserver) {
-        resizeObserver.disconnect();
     }
 });
 </script>

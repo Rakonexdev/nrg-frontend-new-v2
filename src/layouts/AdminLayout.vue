@@ -132,6 +132,18 @@
               </div>
             </div>
           </div>
+
+          <div v-else-if="$route.name === 'admin-immigration-company-visas' && dashboardStore.showCompanyVisaMiniStats" 
+               class="flex-1 hidden lg:flex items-center justify-center gap-2 mx-6 overflow-x-auto no-scrollbar py-1" key="company-visa">
+            <div v-for="stat in activeCompanyVisaMiniStats" :key="stat.key" 
+                 class="flex items-center gap-2.5 px-4 py-2 bg-white/80 dark:bg-slate-800/80 backdrop-blur-md border border-slate-200/50 dark:border-slate-700/50 rounded-full shadow-sm hover:shadow-md transition-all hover:scale-105 duration-200 cursor-default">
+              <span class="w-2.5 h-2.5 rounded-full" :class="stat.color"></span>
+              <div class="flex items-baseline gap-2">
+                <span class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">{{ stat.label }}</span>
+                <span class="text-base font-black text-slate-800 dark:text-slate-200">{{ stat.value }}</span>
+              </div>
+            </div>
+          </div>
         </transition>
 
         <div class="flex items-center gap-4">
@@ -438,6 +450,34 @@ const activeVisaMiniStats = computed(() => {
   return visaMiniStats.value.filter(stat => authStore.hasPermission(stat.permission) || authStore.isSuperAdmin);
 });
 
+const companyVisaMiniStats = computed(() => [
+  {
+    key: 'total_slots',
+    label: 'Total Slots',
+    value: dashboardStore.companyVisaStats?.total_slots ?? 0,
+    permission: 'view_company_visas',
+    color: 'bg-blue-500',
+  },
+  {
+    key: 'used_slots',
+    label: 'Used Slots',
+    value: dashboardStore.companyVisaStats?.used_slots ?? 0,
+    permission: 'view_company_visas',
+    color: 'bg-amber-500',
+  },
+  {
+    key: 'available_slots',
+    label: 'Available Slots',
+    value: dashboardStore.companyVisaStats?.available_slots ?? 0,
+    permission: 'view_company_visas',
+    color: 'bg-emerald-500',
+  }
+]);
+
+const activeCompanyVisaMiniStats = computed(() => {
+  return companyVisaMiniStats.value.filter(stat => authStore.hasPermission(stat.permission) || authStore.isSuperAdmin);
+});
+
 const router = useRouter();
 const isDark = ref(document.documentElement.classList.contains('dark'));
 
@@ -461,7 +501,7 @@ const allNavLinks = [
     { to: '/admin/contracts', label: 'Contracts', permission: 'view_contracts', icon: '<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>' },
     { to: '/admin/expenses', label: 'Expenses', permission: 'view_expenses', icon: '<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>' },
     { to: '/admin/reports/collections', label: 'Collections', permission: 'view_reports', icon: '<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>' },
-    { to: '/admin/collectors', label: 'Collectors', permission: 'view_collectors', icon: '<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>' },
+   // { to: '/admin/collectors', label: 'Collectors', permission: 'view_collectors', icon: '<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>' },
 ];
 
 const allReportLinks = [

@@ -11,29 +11,32 @@
       </button>
     </div>
 
-    <!-- Sticky Wrapper for KPIs and Filters -->
-    <div ref="searchBarRef" class="sticky top-0 z-30 flex flex-col gap-4 pb-4 pt-4 bg-slate-50/95 dark:bg-slate-950/95 backdrop-blur-xl border-b border-slate-200 dark:border-slate-800 shadow-sm -mx-4 px-4 sm:-mx-6 sm:px-6 mb-6">
-        <!-- KPIs -->
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div @click="filterStatus = 'All'" class="bg-white dark:bg-slate-900 rounded-2xl p-5 border shadow-sm flex flex-col justify-center cursor-pointer transition-all transform hover:-translate-y-0.5"
-                 :class="filterStatus === 'All' ? 'border-blue-500 ring-2 ring-blue-500/20' : 'border-slate-200 dark:border-slate-800 hover:border-blue-300'">
-                <span class="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1">Total Slots</span>
-                <span class="text-2xl font-black text-blue-600 dark:text-blue-400">{{ kpiTotalSlots }}</span>
-            </div>
-            <div @click="filterStatus = 'Used'" class="bg-white dark:bg-slate-900 rounded-2xl p-5 border shadow-sm flex flex-col justify-center cursor-pointer transition-all transform hover:-translate-y-0.5"
-                 :class="filterStatus === 'Used' ? 'border-amber-500 ring-2 ring-amber-500/20' : 'border-slate-200 dark:border-slate-800 hover:border-amber-300'">
-                <span class="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1">Used Slots</span>
-                <span class="text-2xl font-black text-amber-500 dark:text-amber-400">{{ kpiUsedSlots }}</span>
-            </div>
-            <div @click="filterStatus = 'Available'" class="bg-white dark:bg-slate-900 rounded-2xl p-5 border shadow-sm flex flex-col justify-center cursor-pointer transition-all transform hover:-translate-y-0.5"
-                 :class="filterStatus === 'Available' ? 'border-emerald-500 ring-2 ring-emerald-500/20' : 'border-slate-200 dark:border-slate-800 hover:border-emerald-300'">
-                <span class="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1">Available Slots</span>
-                <span class="text-2xl font-black text-emerald-600 dark:text-emerald-400">{{ kpiAvailableSlots }}</span>
-            </div>
+    <!-- KPIs -->
+    <div ref="statsContainerRef" class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-2">
+        <div @click="filterStatus = 'All'" class="bg-white dark:bg-slate-900 rounded-2xl p-5 border shadow-sm flex flex-col justify-center cursor-pointer transition-all transform hover:-translate-y-0.5"
+             :class="filterStatus === 'All' ? 'border-blue-500 ring-2 ring-blue-500/20' : 'border-slate-200 dark:border-slate-800 hover:border-blue-300'">
+            <span class="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1">Total Slots</span>
+            <span class="text-2xl font-black text-blue-600 dark:text-blue-400">{{ kpiTotalSlots }}</span>
         </div>
+        <div @click="filterStatus = 'Used'" class="bg-white dark:bg-slate-900 rounded-2xl p-5 border shadow-sm flex flex-col justify-center cursor-pointer transition-all transform hover:-translate-y-0.5"
+             :class="filterStatus === 'Used' ? 'border-amber-500 ring-2 ring-amber-500/20' : 'border-slate-200 dark:border-slate-800 hover:border-amber-300'">
+            <span class="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1">Used Slots</span>
+            <span class="text-2xl font-black text-amber-500 dark:text-amber-400">{{ kpiUsedSlots }}</span>
+        </div>
+        <div @click="filterStatus = 'Available'" class="bg-white dark:bg-slate-900 rounded-2xl p-5 border shadow-sm flex flex-col justify-center cursor-pointer transition-all transform hover:-translate-y-0.5"
+             :class="filterStatus === 'Available' ? 'border-emerald-500 ring-2 ring-emerald-500/20' : 'border-slate-200 dark:border-slate-800 hover:border-emerald-300'">
+            <span class="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1">Available Slots</span>
+            <span class="text-2xl font-black text-emerald-600 dark:text-emerald-400">{{ kpiAvailableSlots }}</span>
+        </div>
+    </div>
 
-        <!-- Search and Filters -->
-        <div class="relative flex flex-col gap-4 p-5 rounded-2xl border bg-white dark:bg-slate-900/50 border-slate-200/50 dark:border-slate-800/50 shadow-sm">
+    <!-- Search and Filters -->
+    <div ref="searchBarRef" :class="[
+           'relative flex flex-col gap-4 p-4 rounded-2xl border transition-all duration-300 shadow-sm',
+           isScrolled 
+             ? 'sticky top-[-32px] bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border-slate-200 dark:border-slate-800 shadow-md z-30' 
+             : 'bg-white dark:bg-slate-900/50 backdrop-blur-xl border-slate-200/50 dark:border-slate-800/50 z-20'
+         ]">
          
         <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
             <div class="xl:col-span-1">
@@ -74,27 +77,40 @@
                     <option value="Female">Female</option>
                 </select>
             </div>
+        </div>
 
-
-            <div class="xl:col-span-1 flex items-end gap-2">
-                <div class="relative w-full">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3 flex-1 min-w-[240px]">
+                <div class="relative w-full md:w-80">
                     <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
                     </span>
                     <input v-model="searchQuery" type="text" placeholder="Search..." 
-                           class="w-full pl-9 pr-4 py-3 bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700/50 rounded-2xl text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all font-medium">
+                           class="w-full pl-9 pr-4 py-2.5 bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700/50 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all font-bold">
                 </div>
-                <button v-if="hasActiveFilters" @click="clearFilters" title="Clear Filters"
-                        class="p-3 bg-slate-50 dark:bg-slate-900/50 hover:bg-rose-50 dark:hover:bg-rose-900/30 text-slate-400 hover:text-rose-500 rounded-2xl transition-all border border-slate-200 dark:border-slate-700/50 hover:border-rose-200 dark:hover:border-rose-800 flex-shrink-0">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-                </button>
+
+                <transition name="fade-slide-horizontal">
+                  <button v-if="isScrolled && (authStore.hasPermission('company_visa_create') || authStore.isSuperAdmin)" @click="openModal()" class="flex items-center gap-2 px-5 py-2.5 bg-[#29166e] hover:bg-[#1d0f4d] text-white rounded-xl shadow-lg shadow-[#29166e]/30 transition-all font-bold text-xs shrink-0 transform hover:-translate-y-0.5">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M12 6v6m0 0v6m0-6h6m-6 0H6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                    Add Company Visa Slots
+                  </button>
+                </transition>
             </div>
+
+            <button v-if="hasActiveFilters" @click="clearFilters" title="Clear Filters"
+                    class="p-2.5 bg-slate-50 dark:bg-slate-900/50 hover:bg-rose-50 dark:hover:bg-rose-900/30 text-slate-400 hover:text-rose-500 rounded-xl transition-all border border-slate-200 dark:border-slate-700/50 hover:border-rose-200 dark:hover:border-rose-800 flex-shrink-0">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+            </button>
         </div>
-    </div>
     </div>
 
     <!-- Data Table -->
-    <DataTable v-if="!loading"
+    <div v-if="loading" class="flex flex-col items-center justify-center py-20 bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+        <div class="w-12 h-12 border-4 border-[#29166e]/20 border-t-[#29166e] rounded-full animate-spin"></div>
+        <p class="mt-4 text-slate-400 font-black tracking-widest uppercase text-[10px]">Loading Company Visas...</p>
+    </div>
+
+    <DataTable v-else
       :columns="columns" 
       :data="paginatedVisas"
       :pagination="computedPagination"
@@ -263,6 +279,7 @@
 import { ref, onMounted, onUnmounted, computed, watch, nextTick } from 'vue';
 import { useNotificationStore } from '@/stores/notification';
 import { useAuthStore } from '@/stores/auth';
+import { useDashboardStore } from '@/stores/dashboard';
 import { companyService, companyVisaService } from '@/services/api';
 import DataTable from '@/components/shared/DataTable.vue';
 import Modal from '@/components/shared/Modal.vue';
@@ -289,6 +306,7 @@ const filterStatus = ref('All');
 
 const notificationStore = useNotificationStore();
 const authStore = useAuthStore();
+const dashboardStore = useDashboardStore();
 const visas = ref([]);
 const loading = ref(false);
 
@@ -338,6 +356,7 @@ const showModal = ref(false);
 const editMode = ref(false);
 const searchQuery = ref('');
 const headerRef = ref(null);
+const statsContainerRef = ref(null);
 const searchBarRef = ref(null);
 const tableStickyTop = ref('0px');
 const isScrolled = ref(false);
@@ -429,6 +448,14 @@ const kpiTotalCompanies = computed(() => new Set(filteredVisas.value.map(v => v.
 const kpiTotalSlots = computed(() => filteredVisas.value.reduce((sum, v) => sum + (v.available_slots || 0), 0));
 const kpiUsedSlots = computed(() => filteredVisas.value.reduce((sum, v) => sum + (v.used_slots || 0), 0));
 const kpiAvailableSlots = computed(() => Math.max(0, kpiTotalSlots.value - kpiUsedSlots.value));
+
+watch([kpiTotalSlots, kpiUsedSlots, kpiAvailableSlots], ([total, used, available]) => {
+    dashboardStore.setCompanyVisaStats?.({
+        total_slots: total,
+        used_slots: used,
+        available_slots: available
+    });
+}, { immediate: true });
 
 const formatDate = (dateString) => {
     if (!dateString) return 'N/A';
@@ -584,27 +611,39 @@ onMounted(() => {
     fetchCompanies();
     fetchVisas();
     
-    if (headerRef.value) {
+    if (statsContainerRef.value) {
         observer = new IntersectionObserver((entries) => {
             entries.forEach(entry => {
                 isScrolled.value = !entry.isIntersecting;
+                dashboardStore.setShowCompanyVisaMiniStats?.(!entry.isIntersecting);
             });
         }, {
             threshold: 0,
             rootMargin: '-80px 0px 0px 0px'
         });
-        observer.observe(headerRef.value);
+        observer.observe(statsContainerRef.value);
     }
 
     resizeObserver = new ResizeObserver(() => {
-        if (searchBarRef.value) {
+        if (isScrolled.value && searchBarRef.value) {
             const height = searchBarRef.value.getBoundingClientRect().height;
-            tableStickyTop.value = `${height}px`;
+            tableStickyTop.value = `${Math.max(0, height - 32)}px`;
+        } else {
+            tableStickyTop.value = '0px';
         }
     });
     
     if (searchBarRef.value) {
         resizeObserver.observe(searchBarRef.value);
+    }
+});
+
+watch(isScrolled, () => {
+    if (isScrolled.value && searchBarRef.value) {
+        const height = searchBarRef.value.getBoundingClientRect().height;
+        tableStickyTop.value = `${Math.max(0, height - 32)}px`;
+    } else {
+        tableStickyTop.value = '0px';
     }
 });
 
@@ -615,6 +654,7 @@ onUnmounted(() => {
     if (resizeObserver) {
         resizeObserver.disconnect();
     }
+    dashboardStore.setShowCompanyVisaMiniStats?.(false);
 });
 </script>
 

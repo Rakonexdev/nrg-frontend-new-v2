@@ -1,7 +1,8 @@
 import axios from 'axios';
+import { getApiBaseUrl } from '@/utils/apiUrl';
 
 const api = axios.create({
-    baseURL: import.meta.env.VITE_API_URL || '/api',
+    baseURL: getApiBaseUrl(),
     headers: {
         'Content-Type': 'application/json',
         'Accept': 'application/json'
@@ -92,7 +93,7 @@ api.interceptors.response.use(
     }
 );
 
-export const BASE_URL = import.meta.env.VITE_API_URL?.replace('/api', '') || '';
+export const BASE_URL = getApiBaseUrl().replace(/\/api\/?$/, '') || '';
 
 export const staffService = {
     getAll: (params) => api.get('/staff', { params }),
@@ -332,7 +333,9 @@ export const visaApplicationService = {
     delete: (id) => api.post(`/visa-applications/${id}/delete`),
     addPayment: (id, data) => api.post(`/visa-applications/${id}/payments`, data),
     updatePayment: (applicationId, paymentId, data) => api.post(`/visa-applications/${applicationId}/payments/${paymentId}?_method=PUT`, data, { headers: { 'X-HTTP-Method-Override': 'PUT' } }),
-    deletePayment: (applicationId, paymentId) => api.post(`/visa-applications/${applicationId}/payments/${paymentId}/delete`, {}, { headers: { 'X-HTTP-Method-Override': 'DELETE' } })
+    deletePayment: (applicationId, paymentId) => api.post(`/visa-applications/${applicationId}/payments/${paymentId}/delete`, {}, { headers: { 'X-HTTP-Method-Override': 'DELETE' } }),
+    updateHandoverStatus: (applicationId, paymentId, status) => api.post(`/visa-applications/${applicationId}/payments/${paymentId}/handover-status`, { status }),
+    getPendingHandovers: () => api.get('/visa-applications/pending-handovers')
 };
 
 export const companyVisaService = {

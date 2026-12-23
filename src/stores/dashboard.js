@@ -42,7 +42,14 @@ export const useDashboardStore = defineStore('dashboard', {
       total_pending: 0,
       total_expired_vps: 0
     },
-    showVisaMiniStats: false
+    showVisaMiniStats: false,
+
+    companyVisaStats: {
+      total_slots: 0,
+      used_slots: 0,
+      available_slots: 0
+    },
+    showCompanyVisaMiniStats: false
   }),
   actions: {
     setStats(newStats) {
@@ -74,6 +81,12 @@ export const useDashboardStore = defineStore('dashboard', {
     },
     setShowVisaMiniStats(val) {
       this.showVisaMiniStats = val;
+    },
+    setCompanyVisaStats(newStats) {
+      this.companyVisaStats = { ...this.companyVisaStats, ...newStats };
+    },
+    setShowCompanyVisaMiniStats(val) {
+      this.showCompanyVisaMiniStats = val;
     }
   }
 });

@@ -358,13 +358,16 @@
                   class="w-full px-5 py-3 border rounded-2xl outline-none focus:ring-2 focus:ring-[#29166e]/20 focus:border-[#29166e] transition-all dark:text-white font-medium disabled:opacity-75 disabled:cursor-not-allowed" placeholder="11-digit QID">
                 <p v-if="errors.qid_number" class="mt-1 ml-1 text-[10px] font-bold text-rose-500 uppercase tracking-wider">{{ Array.isArray(errors.qid_number) ? errors.qid_number[0] : errors.qid_number }}</p>
               </div>
-              <DateInput 
-                label="QID Expiry *"
-                v-model="form.qid_expiry"
-                required
-                :disabled="viewMode"
-                :error="errors.qid_expiry"
-              />
+              <div>
+                <DateInput 
+                  label="QID Expiry *"
+                  v-model="form.qid_expiry"
+                  required
+                  :disabled="viewMode || (editMode && !authStore.isSuperAdmin)"
+                  :error="errors.qid_expiry"
+                />
+                <p v-if="editMode && !authStore.isSuperAdmin" class="mt-1 ml-1 text-[9px] font-bold text-slate-400 uppercase tracking-wider">Only Super Admin can edit QID Expiry</p>
+              </div>
             </div>
             
             <div class="space-y-4 pt-2">

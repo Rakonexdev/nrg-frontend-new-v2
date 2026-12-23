@@ -38,5 +38,11 @@ export default {
     },
     deletePayment(sponsorshipId, paymentId) {
         return api.post(`/sponsorship-changes/${sponsorshipId}/payments/${paymentId}?_method=DELETE`, {}, { headers: { 'X-HTTP-Method-Override': 'DELETE' } })
+    },
+    updateHandoverStatus(sponsorshipId, paymentId, status) {
+        return api.post(`/sponsorship-changes/${sponsorshipId}/payments/${paymentId}/handover-status`, { status })
+    },
+    getPendingHandovers() {
+        return api.get('/sponsorship-changes/pending-handovers')
     }
 }

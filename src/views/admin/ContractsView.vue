@@ -100,9 +100,11 @@
             <option :value="50">50 per page</option>
           </select>
         </div>
-        <button v-if="search || paymentStatusFilter || companyFilter || pendingOnly || fromDate || toDate" @click="resetMainFilters" class="p-2 text-slate-400 hover:text-red-500 transition-colors flex items-center gap-1" title="Reset Filters">
+        <button v-if="search || paymentStatusFilter || companyFilter || pendingOnly || fromDate || toDate || sortBy === 'next_collection_due_date' || sortBy === 'next_personal_due_date'" @click="resetMainFilters" class="p-2 text-slate-400 hover:text-red-500 transition-colors flex items-center gap-1" title="Reset Filters">
           <span v-if="pendingOnly" class="text-[10px] font-black uppercase text-amber-600 bg-amber-50 px-2 py-1 rounded-lg border border-amber-100">Pending Only</span>
           <span v-if="fromDate || toDate" class="text-[10px] font-black uppercase text-[#29166e] bg-[#29166e]/5 px-2 py-1 rounded-lg border border-[#29166e]/10">Date Range Active</span>
+          <span v-if="sortBy === 'next_collection_due_date'" class="text-[10px] font-black uppercase text-emerald-600 bg-emerald-50 px-2 py-1 rounded-lg border border-emerald-100">Company Next Due</span>
+          <span v-if="sortBy === 'next_personal_due_date'" class="text-[10px] font-black uppercase text-[#29166e] bg-[#29166e]/5 px-2 py-1 rounded-lg border border-[#29166e]/10">Personal Next Due</span>
           <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M6 18L18 6M6 6l12 12" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
         </button>
       </div>
@@ -1531,9 +1533,9 @@ const currentExpenseTotal = computed(() => {
 });
 
 const columns = [
+  { key: 'created_at', label: 'Created Date', sortable: true },
   { key: 'staff_name', label: 'Staff Member', sortable: false },
   { key: 'company_name', label: 'Company', sortable: false },
-  { key: 'created_at', label: 'Created Date', sortable: true },
   { key: 'net_payable', label: 'Contract Value', sortable: true },
   { key: 'contract_date', label: 'Next QID Date', sortable: true },
   { key: 'paid_amount', label: 'Paid', sortable: true },
@@ -1586,7 +1588,7 @@ const handleSort = (key) => {
     sortDir.value = sortDir.value === 'asc' ? 'desc' : 'asc';
   } else {
     sortBy.value = key;
-    sortDir.value = 'asc';
+    sortDir.value = ['next_collection_due_date', 'next_personal_due_date'].includes(key) ? 'desc' : 'asc';
   }
   fetchContracts(1);
 };
@@ -1607,6 +1609,10 @@ const resetMainFilters = () => {
     pendingOnly.value = false;
     fromDate.value = '';
     toDate.value = '';
+    if (['next_collection_due_date', 'next_personal_due_date'].includes(sortBy.value)) {
+        sortBy.value = 'id';
+        sortDir.value = 'desc';
+    }
     
     // Clear URL query parameters
     router.replace({ query: {} });
